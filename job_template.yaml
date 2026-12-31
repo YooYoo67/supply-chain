@@ -1,0 +1,70 @@
+# Volcano Job template for an 8x Ascend-910B run on this cluster, adapted from a
+# past completed job (fuyi-cpt-align-s2-ms-swift-v43-preflight-0805-1-r3). Fill in
+# the four ${...} placeholders and `kubectl apply -f`. Not applied by this session.
+#
+# Differences from the preflight job it's copied from:
+#  - requests huawei.com/Ascend910: 8 (the preflight job requested none)
+#  - cpu/memory raised to fit an 8-process torchrun training job
+#  - command runs supplement/train.sh or supplement/evaluate.sh instead of the
+#    preflight script
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  name: "${JOB_NAME}"
+  namespace: default
+  labels:
+    lepton.sensetime.com/submitter: fuyi
+    ring-controller.atlas: ascend-910b
+spec:
+  minAvailable: 1
+  maxRetry: 1
+  priorityClassName: normal
+  queue: default
+  schedulerName: volcano
+  tasks:
+    - name: master
+      replicas: 1
+      minAvailable: 1
+      template:
+        metadata:
+          labels:
+            lepton.sensetime.com/submitter: fuyi
+            ring-controller.atlas: ascend-910b
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            accelerator-type: module-910b-8
+            host-arch: huawei-arm
+          imagePullSecrets:
+            - name: lf-fuyi-dev
+          containers:
+            - name: master
+              image: registry2.d.pjlab.org.cn/ccr-solution/ms-swift:v4.3.0-A2-py311-CANN9.0.0-ubuntu22.04_260622@sha256:150a4317eadf729cb02cd3c0d153f1c38f6b77243e9ee22c49ffa1fcaa81c1d6
+              imagePullPolicy: IfNotPresent
+              command: ["bash", "-c"]
+              args:
+                - "${COMMAND}"
+              env:
+                - name: ARTIFACT_DIR
+                  value: "${ARTIFACT_DIR}"
+              resources:
+                limits:
+                  cpu: "32"
+                  memory: 256Gi
+                  huawei.com/Ascend910: 8
+                requests:
+                  cpu: "16"
+                  memory: 128Gi
+                  huawei.com/Ascend910: 8
+              volumeMounts:
+                - name: mnt-fuyi
+                  mountPath: /mnt/fuyi
+                - name: mnt-solution
+                  mountPath: /workspace
+          volumes:
+            - name: mnt-fuyi
+              persistentVolumeClaim:
+                claimName: pvc-7cbzb
+            - name: mnt-solution
+              persistentVolumeClaim:
+                claimName: pvc-jn8c8

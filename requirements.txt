@@ -1,0 +1,4 @@
+# Python 3.10+. bootstrap_analysis.py needs only the standard library.
+ms-swift==4.3.0
+torch
+transformers
